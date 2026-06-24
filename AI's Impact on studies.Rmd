@@ -1,0 +1,231 @@
+---
+title: "AI's Impact on Studying: Academic Performance & Well-being"
+author: "Alexander de Lange"
+date: "2026-06-07"
+output:
+  html_document:
+    theme: lumen       # Applies a clean, professional font and layout
+    highlight: tango    # Makes your code snippets easy to read if shown
+    toc: true           # Adds a Table of Contents
+    toc_float: true     # Keeps the Table of Contents visible on the side as you scroll
+    code_folding: hide  # Hides raw code behind elegant "Code" toggle buttons
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(dplyr)
+library(ggplot2)
+library(readr)
+student_df <- read_csv("ai_student_impact_dataset.csv", show_col_types = FALSE)
+
+```
+# Executive Summary
+
+This portfolio project analyzes a comprehensive dataset of **50,000 university students** to investigate the relationship between **Generative AI usage**, **traditional study habits**, **academic achievement**, and **mental well-being** metrics. 
+
+While Generative AI is frequently framed as a tool for driving academic efficiency, the data reveals nuanced behavioral differences across academic majors. Furthermore, the findings suggest a strong correlation between **heavy AI reliance**, **heightened exam anxiety**, and an **elevated risk of student burnout**.
+
+---
+
+```{r checking for duplicates, include = FALSE}
+# Check for duplicate rows
+duplicate_count <- student_df %>% duplicated() %>% sum()
+
+# Data type checks and factor ordering
+student_df_sorted <- student_df %>% 
+  mutate(
+    Year_of_Study = factor(
+      Year_of_Study,
+      levels = c("Freshman", "Sophomore", "Junior", "Senior", "Graduate"),
+      ordered = TRUE
+    ),
+    Burnout_Risk_Level = factor(
+      Burnout_Risk_Level, 
+      levels = c("Low", "Medium", "High")
+    )
+  )
+
+#sum is 0, so no duplicates
+```
+
+```{r checking integrity, include = FALSE}
+
+
+#Checking for any typos/redundancy 
+
+table(student_df$Major_Category)
+table(student_df$Burnout_Risk_Level)
+
+#check data types
+glimpse(student_df)
+
+#sorting year of study in chronological order
+
+student_df_sorted <- student_df %>% 
+  mutate(Year_of_Study = factor(
+    Year_of_Study,
+    levels = c("Freshman", "Sophomore", "Junior", "Senior", "Graduate"),
+    ordered = TRUE
+  ))
+
+
+```
+
+# Baseline Control: Traditional Study Habits
+
+Before exploring modern AI implementations, we establish a behavioral baseline by assessing the relationship between **non-AI study time** and **academic outcomes**.
+
+```{r non-AI study hours vs post-semester GPA, echo = FALSE, fig.align = 'center', fig.width = 10, fig.height = 5}
+ggplot(data = student_df_sorted, aes(x = Traditional_Study_Hours, y = Post_Semester_GPA)) +
+  geom_point(alpha = 0.1, colour = "midnightblue") +
+  labs(
+    title = "The Linear Return of Traditional Study Hours",
+    subtitle = "Baseline validation displaying a predictable positive relationship between independent study and GPA",
+    x = "Traditional Study Hours (Weekly)",
+    y = "Post-Semester GPA"
+  ) +
+  theme_minimal()
+
+```
+
+
+As expected, independent text study, manual problem sets, and traditional focus show a highly predictable, upward-trending distribution. This positive correlation establishes data sanity and confirms that traditional work ethics remain a foundational driver of academic success.
+
+# AI Usage vs. Academic Performance
+
+Next, we evaluate how weekly time allocated to Generative AI tools influences final student grade point averages.
+
+```{r Weekly AI hours vs Post Semester GPA, echo = FALSE, message = FALSE, warning = FALSE, fig.align = 'center', fig.width = 10, fig.height = 5}
+# Mapped with independent causal variable on X-axis and outcome variable on Y-axis
+major_data <- student_df_sorted %>% 
+  group_by(Major_Category) %>% 
+  do(model = lm(Post_Semester_GPA ~ Weekly_GenAI_Hours, data = .)) %>% 
+  mutate(
+    intercept = coef(model)[1],
+    slope = coef(model)[2]
+  )
+
+ggplot(student_df_sorted, aes(x = Weekly_GenAI_Hours, y = Post_Semester_GPA)) +
+  geom_point(alpha = 0.05, colour = "blue") +
+  geom_abline(data = major_data, aes(intercept = intercept, slope = slope), colour = "red", size = 1.2) +
+  facet_wrap(~ Major_Category, ncol = 3) +
+  labs(
+    title = "Does Increased AI Usage Correlate to a Higher GPA?",
+    subtitle = "Faceted regression analysis tracking performance relative to weekly AI investment",
+    x = "Weekly GenAI Hours",
+    y = "Post-Semester GPA"
+  ) +
+  theme_minimal()
+
+```
+
+The flat regression trajectories show that intensive AI usage does not scale linearly with higher performance benchmarks. Interestingly, top-performing students (near 4.0 GPAs) are heavily clustered around **minimal usage** tiers.
+
+However, specialized domains like STEM and Medical display a stark vertical clustering at the maximum threshold (40 hours), signaling a uniquely heavy reliance on these tools. To explain this behavioral skew, we look directly at primary workflow use cases.
+
+# Strategic Implementations by Domain
+
+To determine why specific majors encounter vastly higher weekly usage metrics, we analyze the specific distribution of primary student use cases.
+
+```{r AI use case for each major , echo = FALSE, message = FALSE, warning = FALSE, fig.align = 'center', fig.width = 10, fig.height = 5}
+ggplot(student_df_sorted, aes(x = Primary_Use_Case, fill = Primary_Use_Case)) +
+  geom_bar(show.legend = FALSE, colour = "black", alpha = 0.75) +
+  facet_wrap(~ Major_Category, ncol = 3) +
+  scale_fill_brewer(palette = "Set2") +
+  labs(
+    title = "Primary AI Use Cases Across Fields of Study",
+    subtitle = "Evaluating behavioral mechanics behind high-density usage domains",
+    x = "Primary Use Case",
+    y = "Number of Students"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1), 
+    strip.text = element_text(face = "bold", size = 11),
+    panel.spacing = unit(1.5, "lines")
+  )
+
+```
+
+The clear structural spike in the STEM category points directly to **Debugging** and **Troubleshooting**. Because tracing code errors and managing engineering environments is an inherently time-consuming process, students in technical segments naturally rack up higher operational hours compared to the writing and ideation tasks common in the Humanities or Arts.
+
+
+# The Monetisation Factor: Paid vs. Free Tiers
+
+Does spending money on superior underlying language models yield an academic competitive edge? We analyze GPA distribution shapes across **premium** and **free** tiers. 
+
+```{r paid vs free Ai Subscription results on GPA, echo = FALSE, message = FALSE, fig.align = 'center', fig.width = 10, fig.height = 5}
+
+ggplot(student_df_sorted, aes(x = Paid_Subscription, y = Post_Semester_GPA, fill = Paid_Subscription)) +
+  geom_violin(alpha = 0.5, color = NA) +
+  geom_boxplot(width = 0.15, color = "black", outlier.alpha = 0.05, fill = "white") +
+  scale_x_discrete(labels = c("FALSE" = "No", "TRUE" = "Yes")) +
+  scale_fill_manual(
+    values = c("FALSE" = "#ef5350", "TRUE" = "#66bb6a"),
+    labels = c("FALSE" = "No", "TRUE" = "Yes")
+  ) +
+  labs(
+    title = "Premium Tier Advantage Assessment",
+    subtitle = "Direct comparison of grade distribution shapes between free and premium user bases",
+    x = "Maintains a Paid AI Subscription",
+    y = "Post-Semester GPA"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+```
+
+The visual evidence displays a clear result: the performance distribution shapes and median markers are **practically identical**. Investing capital into premium subscription models provides no statistical leverage over students utilizing base-tier, public access models.
+
+
+# Psychological Intersections: Anxiety and Exhaustion
+
+Finally, we transition into wellness metrics, tracking the relationship between **heavy AI consumption**, **exam anxiety**, and **broader burnout indicators**.
+
+### 1. Exam Anxiety Trends
+
+```{r Anxiety levels based on weekly Gen-ai usage, echo = FALSE, fig.align = 'center', fig.width = 10, fig.height = 5}
+
+ggplot(student_df_sorted, aes(x = as.factor(Anxiety_Level_During_Exams), y = Weekly_GenAI_Hours, fill = as.factor(Anxiety_Level_During_Exams))) +
+  geom_boxplot(alpha = 0.7, outlier.alpha = 0.05) +
+  scale_fill_viridis_d(option = "plasma") +
+  labs(
+    title = "Weekly GenAI Reliance Relative to Exam-Induced Anxiety",
+    subtitle = "Evaluating distribution shifts across categorical student anxiety responses",
+    x = "Anxiety Level During Exams (1 = Low, 10 = High)",
+    y = "Weekly GenAI Hours Spent"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+```
+
+The progressive upward shift in median boxes highlights a strong correlation between **operational AI dependencies** and **exam stress**. Students reporting high anxiety levels feature a higher baseline reliance on weekly AI interactions.
+
+Next we'll look at student's perceived AI dependency and how likely they are to burn out. 
+
+### 2. Burnout Risk Tracking
+
+```{r AI dependency vs burnout level, echo = FALSE, fig.align = 'center', fig.width = 10, fig.height = 5}
+ggplot(student_df_sorted, aes(x = as.factor(Perceived_AI_Dependency), fill = Burnout_Risk_Level)) +
+  geom_bar(show.legend = FALSE, alpha = 0.8, colour = "black") +
+  facet_wrap(~ Burnout_Risk_Level, ncol = 3) +
+  scale_fill_manual(values = c("Low" = "#66bb6a", "Medium" = "#ffb74d", "High" = "#ef5350")) +  
+  labs(
+    title = "Distribution of AI Dependency Scores Across Burnout Tiers",
+    subtitle = "Visualizing structural behavioral profiles among different wellness groups",
+    x = "Perceived AI Dependency Score (1-10)",
+    y = "Number of Students"
+  ) +
+  theme_minimal() +
+  theme(strip.text = element_text(face = "bold", size = 11))
+
+```
+
+The distribution reveals a distinct rightward shift in perceived AI dependency as student burnout risk scales from Low to High. While students with low burnout risk display highly independent usage patterns (peaking at dependency scores of 2–3), high burnout risk panels show a much broader, higher distribution centered around scores 4–6.
+
+This strong correlation suggests that **intensive reliance on AI** is deeply intertwined with **academic exhaustion**—whether as a contributing stress factor or a desperation-driven coping mechanism.
+
+# Conclusion
+
+The data suggests that **over-indexing** on automated tools can lead to **behavioral vulnerabilities**. Rather than serving as a clean linear catalyst for continuous GPA gains, **extensive AI usage** aligns closely with **increased academic stress**, **dependency**, and **vulnerability to burnout**. To preserve long-term skill retention and shield mental well-being, students should frame these tools as tactical workflow complements rather than overarching study solutions.
